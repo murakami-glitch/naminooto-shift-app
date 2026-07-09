@@ -1,0 +1,1147 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="theme-color" content="#c8553d">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="ナミノオト シフト">
+<title>ナミノオト 出勤・シフト管理</title>
+<style>
+:root{
+  --primary:#c8553d;
+  --primary-dark:#a8432e;
+  --bg:#f5f1ea;
+  --card:#ffffff;
+  --text:#3a332c;
+  --muted:#9a8f80;
+  --line:#e5ddd0;
+  --sun:#d64545;
+  --sat:#3d7ac8;
+  --radius:14px;
+}
+*{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{
+  font-family:-apple-system,BlinkMacSystemFont,"Hiragino Sans","Noto Sans JP",sans-serif;
+  background:var(--bg);color:var(--text);
+  padding-bottom:120px;
+}
+.app{max-width:560px;margin:0 auto;padding:12px}
+
+/* ヘッダー */
+header{
+  display:flex;align-items:center;justify-content:space-between;
+  padding:10px 4px 6px;
+}
+.brand{font-size:15px;font-weight:700;color:var(--primary);letter-spacing:.02em}
+.brand small{display:block;font-size:11px;color:var(--muted);font-weight:500;margin-top:2px}
+.hbtns{display:flex;gap:6px}
+.iconbtn{
+  min-width:44px;min-height:44px;border:none;border-radius:12px;
+  background:var(--card);box-shadow:0 1px 3px rgba(0,0,0,.08);
+  font-size:19px;cursor:pointer;color:var(--text);
+}
+
+/* 月ナビ */
+.monthnav{
+  display:flex;align-items:center;justify-content:space-between;
+  background:var(--card);border-radius:var(--radius);
+  box-shadow:0 1px 4px rgba(0,0,0,.06);
+  padding:6px;margin-bottom:6px;
+}
+.monthnav button{
+  min-width:52px;min-height:48px;border:none;background:none;
+  font-size:22px;color:var(--primary);cursor:pointer;font-weight:700;
+}
+.monthnav .mtitle{font-size:19px;font-weight:700;letter-spacing:.03em}
+.monthnav .mtitle small{font-size:12px;color:var(--muted);font-weight:500;margin-left:4px}
+
+/* 同期ステータス */
+.syncbar{
+  font-size:11.5px;color:var(--muted);text-align:center;
+  padding:2px 0 8px;font-weight:600;
+}
+.syncbar.err{color:var(--sun)}
+
+/* メンバーチップ */
+.members{display:flex;gap:8px;overflow-x:auto;padding:2px 2px 10px;-webkit-overflow-scrolling:touch}
+.mchip{
+  display:flex;align-items:center;gap:7px;flex-shrink:0;
+  min-height:46px;padding:0 16px;border-radius:23px;border:2px solid transparent;
+  background:var(--card);box-shadow:0 1px 3px rgba(0,0,0,.07);
+  font-size:15px;font-weight:600;cursor:pointer;color:var(--text);
+}
+.mchip .dot{width:13px;height:13px;border-radius:50%}
+.mchip.active{border-color:var(--primary);background:#fdf3f0}
+.mchip.addm{color:var(--muted);font-weight:700}
+
+/* かんたん入力（ブラシ） */
+.brushbox{
+  background:var(--card);border-radius:var(--radius);
+  box-shadow:0 1px 4px rgba(0,0,0,.06);
+  padding:10px 12px;margin-bottom:10px;
+}
+.brushbox .label{font-size:12px;color:var(--muted);font-weight:700;margin-bottom:7px}
+.brushes{display:flex;gap:7px;flex-wrap:wrap}
+.brush{
+  min-height:44px;padding:0 14px;border-radius:12px;
+  border:2px solid var(--line);background:#faf7f2;
+  font-size:14px;font-weight:700;cursor:pointer;color:var(--text);
+}
+.brush.on{border-color:var(--primary);background:var(--primary);color:#fff}
+.brushhint{font-size:11.5px;color:var(--muted);margin-top:7px;line-height:1.5}
+
+/* カレンダー */
+.cal{
+  background:var(--card);border-radius:var(--radius);
+  box-shadow:0 1px 4px rgba(0,0,0,.06);
+  overflow:hidden;margin-bottom:12px;
+}
+.dow{display:grid;grid-template-columns:repeat(7,1fr);border-bottom:1px solid var(--line)}
+.dow div{text-align:center;font-size:12px;font-weight:700;padding:8px 0;color:var(--muted)}
+.dow div:first-child{color:var(--sun)}
+.dow div:last-child{color:var(--sat)}
+.grid{display:grid;grid-template-columns:repeat(7,1fr)}
+.cell{
+  min-height:74px;border-bottom:1px solid var(--line);border-right:1px solid var(--line);
+  padding:4px 3px;cursor:pointer;position:relative;
+}
+.cell:nth-child(7n){border-right:none}
+.cell.dim{background:#faf8f4}
+.cell .dnum{font-size:12.5px;font-weight:700;margin-bottom:3px;padding-left:2px}
+.cell.sun .dnum{color:var(--sun)}
+.cell.sat .dnum{color:var(--sat)}
+.cell.today{background:#fdf3f0}
+.cell.today .dnum::after{content:"●";font-size:7px;color:var(--primary);margin-left:3px;vertical-align:2px}
+.bar{
+  font-size:10px;font-weight:700;color:#fff;border-radius:5px;
+  padding:2px 3px;margin-bottom:2px;white-space:nowrap;overflow:hidden;
+  line-height:1.25;
+}
+.bar.off{background:#cfc6b8 !important;color:#6d6355}
+
+/* 集計 */
+.summary{
+  background:var(--card);border-radius:var(--radius);
+  box-shadow:0 1px 4px rgba(0,0,0,.06);
+  padding:12px 14px;margin-bottom:12px;
+}
+.summary h3{font-size:13px;color:var(--muted);margin-bottom:8px}
+.srow{display:flex;align-items:center;gap:9px;padding:7px 0;border-bottom:1px dashed var(--line);font-size:14.5px}
+.srow:last-child{border-bottom:none}
+.srow .dot{width:12px;height:12px;border-radius:50%;flex-shrink:0}
+.srow b{margin-left:auto;font-size:15px}
+.snote{font-size:11px;color:var(--muted);margin-top:7px;line-height:1.5}
+
+/* フッターボタン */
+.actions{
+  position:fixed;bottom:0;left:0;right:0;
+  background:rgba(245,241,234,.95);backdrop-filter:blur(8px);
+  border-top:1px solid var(--line);
+  padding:10px 12px calc(10px + env(safe-area-inset-bottom));
+}
+.actions .inner{max-width:560px;margin:0 auto;display:flex;gap:8px}
+.abtn{
+  flex:1;min-height:50px;border:none;border-radius:13px;
+  font-size:13px;font-weight:700;cursor:pointer;
+  background:var(--card);color:var(--text);box-shadow:0 1px 3px rgba(0,0,0,.08);
+}
+.abtn.primary{background:var(--primary);color:#fff}
+
+/* シート・モーダル共通 */
+.overlay{
+  position:fixed;inset:0;background:rgba(58,51,44,.45);
+  display:none;z-index:50;
+}
+.overlay.show{display:block}
+.sheet{
+  position:fixed;left:0;right:0;bottom:0;z-index:51;
+  background:var(--card);border-radius:20px 20px 0 0;
+  max-width:560px;margin:0 auto;
+  max-height:82vh;overflow-y:auto;
+  padding:16px 16px calc(20px + env(safe-area-inset-bottom));
+  display:none;
+}
+.sheet.show{display:block}
+.sheet h2{font-size:17px;margin-bottom:12px}
+.sheet h2 small{font-size:12px;color:var(--muted);font-weight:500;margin-left:6px}
+.closebtn{
+  position:absolute;right:12px;top:12px;
+  min-width:44px;min-height:44px;border:none;border-radius:12px;
+  background:#f0ebe2;font-size:16px;cursor:pointer;
+}
+.sheet .inner-rel{position:relative}
+
+/* 日別編集の行 */
+.dayrow{border:1.5px solid var(--line);border-radius:14px;padding:11px;margin-bottom:11px}
+.dayrow .mname{display:flex;align-items:center;gap:8px;font-size:15px;font-weight:700;margin-bottom:9px}
+.dayrow .dot{width:12px;height:12px;border-radius:50%}
+.dayrow .status{margin-left:auto;font-size:13px;font-weight:700;color:var(--primary)}
+.chiprow{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:9px}
+.chip{
+  min-height:42px;padding:0 13px;border-radius:11px;
+  border:1.5px solid var(--line);background:#faf7f2;
+  font-size:13px;font-weight:700;cursor:pointer;
+}
+.chip.on{border-color:var(--primary);background:var(--primary);color:#fff}
+.chip.del{color:var(--muted)}
+.steppers{display:flex;gap:10px}
+.stepper{flex:1;text-align:center}
+.stepper .slabel{font-size:11px;color:var(--muted);font-weight:700;margin-bottom:4px}
+.stepctl{display:flex;align-items:center;justify-content:center;gap:6px}
+.stepctl button{
+  min-width:44px;min-height:44px;border:none;border-radius:11px;
+  background:#f0ebe2;font-size:20px;font-weight:700;cursor:pointer;color:var(--primary);
+}
+.stepctl .tval{font-size:17px;font-weight:700;min-width:56px}
+
+/* メンバー編集 */
+.field{margin-bottom:14px}
+.field label{display:block;font-size:12.5px;font-weight:700;color:var(--muted);margin-bottom:6px}
+.field input[type=text]{
+  width:100%;min-height:48px;border:1.5px solid var(--line);border-radius:12px;
+  padding:0 13px;font-size:16px;background:#faf7f2;
+}
+.palette{display:flex;gap:9px;flex-wrap:wrap}
+.pcol{width:44px;height:44px;border-radius:50%;border:3px solid transparent;cursor:pointer}
+.pcol.on{border-color:var(--text)}
+.btnrow{display:flex;gap:9px;margin-top:14px}
+.btnrow button{
+  flex:1;min-height:50px;border:none;border-radius:13px;
+  font-size:15px;font-weight:700;cursor:pointer;
+}
+.btn-pri{background:var(--primary);color:#fff}
+.btn-sec{background:#f0ebe2;color:var(--text)}
+.btn-danger{background:none;color:var(--sun);text-decoration:underline;font-size:13px;margin-top:10px;border:none;cursor:pointer;min-height:44px;width:100%}
+
+textarea.paste{
+  width:100%;min-height:110px;border:1.5px solid var(--line);border-radius:12px;
+  padding:10px;font-size:13px;background:#faf7f2;font-family:monospace;
+}
+.toast{
+  position:fixed;left:50%;bottom:110px;transform:translateX(-50%);
+  background:var(--text);color:#fff;font-size:14px;font-weight:600;
+  padding:11px 20px;border-radius:24px;z-index:99;display:none;
+  max-width:88vw;text-align:center;
+}
+
+/* 印刷 */
+#printArea{display:none}
+@media print{
+  @page{size:A4;margin:12mm}
+  body{background:#fff;padding:0}
+  .app,.actions,.toast,.overlay,.sheet{display:none !important}
+  #printArea{display:block;font-family:sans-serif;color:#000}
+  #printArea h1{font-size:16pt;margin-bottom:4mm}
+  #printArea table{width:100%;border-collapse:collapse;font-size:9.5pt}
+  #printArea th,#printArea td{border:1px solid #999;padding:1.6mm 2mm;text-align:center}
+  #printArea th{background:#eee}
+  #printArea .psun{color:#c00}
+  #printArea .psat{color:#06c}
+  #printArea .pfoot{margin-top:4mm;font-size:9pt}
+  tr{break-inside:avoid}
+}
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <div class="brand">🌊 ナミノオト<small>出勤・シフト管理</small></div>
+    <div class="hbtns">
+      <button class="iconbtn" onclick="syncNow(false)" title="今すぐ同期">🔄</button>
+      <button class="iconbtn" onclick="openImport()" title="取り込み">📥</button>
+      <button class="iconbtn" onclick="doPrint()" title="印刷">🖨️</button>
+      <button class="iconbtn" onclick="openSettings()" title="設定">⚙️</button>
+    </div>
+  </header>
+
+  <div class="monthnav">
+    <button onclick="moveMonth(-1)">◀</button>
+    <div class="mtitle" id="mtitle"></div>
+    <button onclick="moveMonth(1)">▶</button>
+  </div>
+  <div class="syncbar" id="syncStatus">⚙️ 同期は未設定（⚙️ボタンから設定できるで）</div>
+
+  <div class="members" id="memberChips"></div>
+
+  <div class="brushbox">
+    <div class="label">✏️ かんたん入力（選んでから日をタップ）</div>
+    <div class="brushes" id="brushes"></div>
+    <div class="brushhint" id="brushHint">上のボタンを選んでカレンダーの日をポンポンとタップすると、選択中の人のシフトがどんどん入るで。もう一回タップで消える。何も選んでへん時は日タップで詳細編集。「✎カスタマイズ」で自分の定番シフトを登録できるで。</div>
+  </div>
+
+  <div class="cal">
+    <div class="dow"><div>日</div><div>月</div><div>火</div><div>水</div><div>木</div><div>金</div><div>土</div></div>
+    <div class="grid" id="grid"></div>
+  </div>
+
+  <div class="summary">
+    <h3>📊 今月の集計</h3>
+    <div id="summaryRows"></div>
+    <div class="snote">※勤務6時間超は休憩1時間を自動で引いて計算しとるで</div>
+  </div>
+</div>
+
+<div class="actions">
+  <div class="inner">
+    <button class="abtn primary" onclick="copyShareText()">📤 シフト表をコピー</button>
+    <button class="abtn" onclick="copyJson()">🔗 共有データコピー</button>
+  </div>
+</div>
+
+<div class="overlay" id="overlay" onclick="closeAll()"></div>
+
+<!-- 日別編集シート -->
+<div class="sheet" id="daySheet">
+  <div class="inner-rel">
+    <button class="closebtn" onclick="closeAll()">✕</button>
+    <h2 id="dayTitle"></h2>
+    <div id="dayRows"></div>
+  </div>
+</div>
+
+<!-- メンバー編集シート -->
+<div class="sheet" id="memberSheet">
+  <div class="inner-rel">
+    <button class="closebtn" onclick="closeAll()">✕</button>
+    <h2 id="memberSheetTitle">メンバー追加</h2>
+    <div class="field">
+      <label>名前</label>
+      <input type="text" id="mName" maxlength="10" placeholder="例：田中">
+    </div>
+    <div class="field">
+      <label>色</label>
+      <div class="palette" id="palette"></div>
+    </div>
+    <div class="btnrow">
+      <button class="btn-sec" onclick="closeAll()">やめる</button>
+      <button class="btn-pri" onclick="saveMember()">保存する</button>
+    </div>
+    <button class="btn-danger" id="mDelBtn" style="display:none" onclick="deleteMember()">このメンバーを削除する</button>
+  </div>
+</div>
+
+<!-- カスタム時間シート -->
+<div class="sheet" id="customSheet">
+  <div class="inner-rel">
+    <button class="closebtn" onclick="closeAll()">✕</button>
+    <h2>カスタム時間<small>30分きざみで調整してな</small></h2>
+    <div class="steppers" style="margin-bottom:14px">
+      <div class="stepper">
+        <div class="slabel">開始</div>
+        <div class="stepctl">
+          <button onclick="stepCustom('s',-30)">−</button>
+          <span class="tval" id="cS"></span>
+          <button onclick="stepCustom('s',30)">＋</button>
+        </div>
+      </div>
+      <div class="stepper">
+        <div class="slabel">終了</div>
+        <div class="stepctl">
+          <button onclick="stepCustom('e',-30)">−</button>
+          <span class="tval" id="cE"></span>
+          <button onclick="stepCustom('e',30)">＋</button>
+        </div>
+      </div>
+    </div>
+    <div class="btnrow">
+      <button class="btn-pri" onclick="applyCustomBrush()">この時間でペタペタ入力する</button>
+    </div>
+  </div>
+</div>
+
+<!-- プリセット編集シート -->
+<div class="sheet" id="presetSheet">
+  <div class="inner-rel">
+    <button class="closebtn" onclick="closePresets()">✕</button>
+    <h2>かんたん入力のカスタマイズ<small>自分の定番シフトを登録できるで</small></h2>
+    <div id="presetRows"></div>
+    <div class="btnrow">
+      <button class="btn-sec" onclick="addPreset()">＋ 追加する</button>
+      <button class="btn-pri" onclick="closePresets()">できた！</button>
+    </div>
+    <button class="btn-danger" onclick="resetPresets()">最初の設定に戻す</button>
+  </div>
+</div>
+
+<!-- 設定シート -->
+<div class="sheet" id="settingsSheet">
+  <div class="inner-rel">
+    <button class="closebtn" onclick="closeAll()">✕</button>
+    <h2>同期の設定<small>みんなで自動共有するための設定や</small></h2>
+    <div class="field">
+      <label>同期URL（Apps ScriptのウェブアプリURL）</label>
+      <input type="text" id="syncUrlInput" placeholder="https://script.google.com/macros/s/…/exec">
+    </div>
+    <div class="btnrow">
+      <button class="btn-sec" onclick="closeAll()">やめる</button>
+      <button class="btn-pri" onclick="saveSettings()">保存して同期</button>
+    </div>
+    <div class="snote">URLの作り方は「設定手順」のメモを見てな。「🔗共有データコピー」を他の人に送って📥取り込みしてもらうと、この設定も自動でコピーされるで。</div>
+    <button class="btn-danger" id="syncOffBtn" style="display:none" onclick="clearSyncUrl()">同期をやめる（URLを消す）</button>
+  </div>
+</div>
+
+<!-- 取り込みシート -->
+<div class="sheet" id="importSheet">
+  <div class="inner-rel">
+    <button class="closebtn" onclick="closeAll()">✕</button>
+    <h2>共有データの取り込み<small>他の人のデータを合体できるで</small></h2>
+    <textarea class="paste" id="importText" placeholder="「共有データコピー」で送ってもらった文字をここに貼り付けてな"></textarea>
+    <div class="btnrow">
+      <button class="btn-sec" onclick="closeAll()">やめる</button>
+      <button class="btn-pri" onclick="doImport()">取り込む</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+<div id="printArea"></div>
+
+<script>
+'use strict';
+/* ===== 設定 ===== */
+var APP_ID = 'naminooto-shift';
+var APP_VER = '2.0';
+var STORE_KEY = 'naminooto_shift_v1';
+var COLORS = ['#c8553d','#3d7ac8','#4a9e6b','#d4913a','#8a63b8','#c84a7c'];
+var DOW_JA = ['日','月','火','水','木','金','土'];
+
+/* ===== 状態 ===== */
+var DEFAULT_PRESETS = [
+  {name:'出勤', s:'08:00', e:'17:00'},
+  {name:'午前', s:'08:00', e:'12:00'},
+  {name:'午後', s:'13:00', e:'17:00'},
+  {name:'休み', off:true}
+];
+var state = {
+  members: [{id:'m1', name:'村上', color:'#c8553d', t:0}],
+  mtomb: {},            // 削除済みメンバー {name: timestamp}
+  shifts: {},           // {"YYYY-MM-DD": {memberId: {s,e,t} | {off:true,t} | {del:true,t}}}
+  activeMember: 'm1',
+  presets: JSON.parse(JSON.stringify(DEFAULT_PRESETS)),
+  syncUrl: '',
+  lastSync: 0
+};
+var viewY, viewM;
+var brush = null;
+var brushKey = null;
+var custom = {s:'09:00', e:'18:00'};
+var editingMemberId = null;
+var pickedColor = COLORS[0];
+var sheetDate = null;
+
+function presetLabel(p){
+  if(p.off) return (p.name||'休み');
+  return (p.name?p.name+' ':'')+shortT(p.s)+'-'+shortT(p.e);
+}
+
+/* ===== ユーティリティ ===== */
+function toMin(t){ var p=t.split(':'); return (+p[0])*60+(+p[1]); }
+function fmtMin(m){ m=((m%1440)+1440)%1440; var h=Math.floor(m/60), mm=m%60; return (h<10?'0':'')+h+':'+(mm<10?'0':'')+mm; }
+function shortT(t){ var p=t.split(':'); return (+p[0])+(p[1]!=='00'?':'+p[1]:''); }
+function dateKey(y,m,d){ return y+'-'+(m<9?'0':'')+(m+1)+'-'+(d<10?'0':'')+d; }
+function timeStr(ts){ var d=new Date(ts); return fmtMin(d.getHours()*60+d.getMinutes()); }
+function isSet(en){ return !!en && !en.del; }
+function workHours(en){
+  if(!isSet(en) || en.off) return 0;
+  var dur = toMin(en.e)-toMin(en.s);
+  if(dur<=0) dur += 1440;
+  if(dur>360) dur -= 60;
+  return dur/60;
+}
+function entryEq(a,b){
+  a = isSet(a)?a:null; b = isSet(b)?b:null;
+  if(!a||!b) return false;
+  if(a.off&&b.off) return true;
+  if(a.off||b.off) return false;
+  return a.s===b.s && a.e===b.e;
+}
+function getMember(id){ for(var i=0;i<state.members.length;i++){ if(state.members[i].id===id) return state.members[i]; } return null; }
+function getMemberByName(name){ for(var i=0;i<state.members.length;i++){ if(state.members[i].name===name) return state.members[i]; } return null; }
+function toast(msg){
+  var t=document.getElementById('toast');
+  t.textContent=msg; t.style.display='block';
+  clearTimeout(t._tm); t._tm=setTimeout(function(){ t.style.display='none'; },2200);
+}
+function copyText(text, okMsg){
+  function fallback(){
+    var ta=document.createElement('textarea');
+    ta.value=text; ta.style.position='fixed'; ta.style.opacity='0';
+    document.body.appendChild(ta); ta.select();
+    try{ document.execCommand('copy'); toast(okMsg); }catch(e){ prompt('コピーできんかったから手動で選択してな', text); }
+    document.body.removeChild(ta);
+  }
+  if(navigator.clipboard && navigator.clipboard.writeText){
+    navigator.clipboard.writeText(text).then(function(){ toast(okMsg); }, fallback);
+  } else fallback();
+}
+
+/* ===== 保存・復元 ===== */
+var canStore = true;
+try{ localStorage.setItem('_t','1'); localStorage.removeItem('_t'); }catch(e){ canStore=false; }
+var _noSync=false, _syncTimer=null, _syncing=false;
+function save(){
+  if(canStore){
+    try{ localStorage.setItem(STORE_KEY, JSON.stringify(state)); }catch(e){}
+  }
+  if(!_noSync && state.syncUrl){
+    clearTimeout(_syncTimer);
+    _syncTimer=setTimeout(function(){ syncNow(true); }, 2500);
+  }
+}
+function load(){
+  if(!canStore) return;
+  try{
+    var raw = localStorage.getItem(STORE_KEY);
+    if(raw){
+      var d = JSON.parse(raw);
+      if(d && d.members && d.members.length){ state = d; }
+    }
+  }catch(e){}
+  if(!state.presets || !state.presets.length){
+    state.presets = JSON.parse(JSON.stringify(DEFAULT_PRESETS));
+  }
+  if(!state.mtomb) state.mtomb = {};
+  if(!state.syncUrl) state.syncUrl = '';
+  if(!state.lastSync) state.lastSync = 0;
+}
+
+/* ===== 同期 ===== */
+function setSyncStatus(txt, isErr){
+  var el=document.getElementById('syncStatus');
+  el.textContent=txt;
+  el.className='syncbar'+(isErr?' err':'');
+}
+function buildSyncPayload(){
+  var members={};
+  state.members.forEach(function(m){ members[m.name]={color:m.color, t:m.t||0}; });
+  Object.keys(state.mtomb).forEach(function(n){
+    var cur=members[n];
+    if(!cur || (state.mtomb[n]||0) > (cur.t||0)) members[n]={del:true, t:state.mtomb[n]||0};
+  });
+  var nameById={};
+  state.members.forEach(function(m){ nameById[m.id]=m.name; });
+  var months={};
+  Object.keys(state.shifts).forEach(function(dk){
+    var mo=dk.slice(0,7);
+    var day=state.shifts[dk];
+    Object.keys(day).forEach(function(mid){
+      var name=nameById[mid];
+      if(!name) return;
+      if(!months[mo]) months[mo]={};
+      if(!months[mo][dk]) months[mo][dk]={};
+      months[mo][dk][name]=day[mid];
+    });
+  });
+  return {app:APP_ID, members:members, months:months};
+}
+function applyServerData(data){
+  if(!data || !data.members) return;
+  // メンバー再構築（既存idは名前で引き継ぐ）
+  var newMembers=[], newTomb={};
+  Object.keys(data.members).forEach(function(name){
+    var sm=data.members[name];
+    if(sm.del){ newTomb[name]=sm.t||0; return; }
+    var loc=getMemberByName(name);
+    newMembers.push({
+      id: loc?loc.id:('m'+Date.now()+Math.floor(Math.random()*10000)),
+      name:name, color:sm.color||COLORS[newMembers.length%COLORS.length], t:sm.t||0
+    });
+  });
+  if(newMembers.length){ state.members=newMembers; state.mtomb=newTomb; }
+  var idByName={};
+  state.members.forEach(function(m){ idByName[m.name]=m.id; });
+  // シフト再構築
+  var shifts={};
+  Object.keys(data.months||{}).forEach(function(mo){
+    var days=data.months[mo];
+    Object.keys(days).forEach(function(dk){
+      Object.keys(days[dk]).forEach(function(name){
+        var mid=idByName[name];
+        if(!mid) return;
+        if(!shifts[dk]) shifts[dk]={};
+        shifts[dk][mid]=days[dk][name];
+      });
+    });
+  });
+  state.shifts=shifts;
+  if(!getMember(state.activeMember)) state.activeMember=state.members[0].id;
+}
+function syncNow(auto){
+  if(_syncing) return;
+  if(!state.syncUrl){
+    setSyncStatus('⚙️ 同期は未設定（⚙️ボタンから設定できるで）');
+    if(auto!==true) openSettings();
+    return;
+  }
+  if(navigator.onLine===false){
+    setSyncStatus('📴 オフライン（電波入ったら🔄押してな）', true);
+    return;
+  }
+  _syncing=true;
+  setSyncStatus('☁️ 同期中…');
+  fetch(state.syncUrl, {method:'POST', body:JSON.stringify(buildSyncPayload())})
+    .then(function(r){ if(!r.ok) throw new Error('HTTP '+r.status); return r.json(); })
+    .then(function(data){
+      _noSync=true;
+      applyServerData(data);
+      state.lastSync=Date.now();
+      renderAll();
+      _noSync=false;
+      setSyncStatus('☁️ 同期OK（'+timeStr(state.lastSync)+'）みんなの最新が入っとるで');
+    })
+    .catch(function(e){
+      setSyncStatus('📴 同期でけへんかった。電波のあるとこで🔄押してな', true);
+    })
+    .then(function(){ _syncing=false; });
+}
+function openSettings(){
+  document.getElementById('syncUrlInput').value=state.syncUrl||'';
+  document.getElementById('syncOffBtn').style.display=state.syncUrl?'block':'none';
+  showSheet('settingsSheet');
+}
+function saveSettings(){
+  var url=document.getElementById('syncUrlInput').value.trim();
+  if(url && url.indexOf('https://script.google.com/')!==0){
+    toast('URLは https://script.google.com/… で始まるやつを入れてな'); return;
+  }
+  state.syncUrl=url;
+  _noSync=true; save(); _noSync=false;
+  closeAll();
+  if(url){ toast('⚙️ 設定保存したで！同期するな'); syncNow(true); }
+  else setSyncStatus('⚙️ 同期は未設定（⚙️ボタンから設定できるで）');
+}
+function clearSyncUrl(){
+  if(!confirm('同期をやめる？（この端末のデータは残るで）')) return;
+  state.syncUrl='';
+  _noSync=true; save(); _noSync=false;
+  closeAll();
+  setSyncStatus('⚙️ 同期は未設定（⚙️ボタンから設定できるで）');
+}
+
+/* ===== 描画 ===== */
+function renderAll(){
+  renderMonthTitle(); renderMembers(); renderBrushes(); renderGrid(); renderSummary(); save();
+}
+function renderMonthTitle(){
+  document.getElementById('mtitle').innerHTML = viewY+'年 '+(viewM+1)+'月<small>シフト</small>';
+}
+function renderMembers(){
+  var box=document.getElementById('memberChips'); box.innerHTML='';
+  state.members.forEach(function(m){
+    var b=document.createElement('button');
+    b.className='mchip'+(state.activeMember===m.id?' active':'');
+    b.innerHTML='<span class="dot" style="background:'+m.color+'"></span>'+esc(m.name);
+    b.onclick=function(){
+      if(state.activeMember===m.id){ openMemberSheet(m.id); }
+      else{ state.activeMember=m.id; renderAll(); }
+    };
+    box.appendChild(b);
+  });
+  var add=document.createElement('button');
+  add.className='mchip addm'; add.textContent='＋ 追加';
+  add.onclick=function(){ openMemberSheet(null); };
+  box.appendChild(add);
+}
+function renderBrushes(){
+  var box=document.getElementById('brushes'); box.innerHTML='';
+  state.presets.forEach(function(p,i){
+    var b=document.createElement('button');
+    b.className='brush'+(brushKey==='p'+i?' on':'');
+    b.textContent=presetLabel(p);
+    b.onclick=function(){ toggleBrush('p'+i, p.off?{off:true}:{s:p.s,e:p.e}); };
+    box.appendChild(b);
+  });
+  var c=document.createElement('button');
+  c.className='brush'+(brushKey==='custom'?' on':'');
+  c.textContent='🕐 '+shortT(custom.s)+'-'+shortT(custom.e)+' 調整';
+  c.onclick=function(){ openCustom(); };
+  box.appendChild(c);
+  var ed=document.createElement('button');
+  ed.className='brush';
+  ed.style.borderStyle='dashed';
+  ed.textContent='✎ カスタマイズ';
+  ed.onclick=function(){ openPresets(); };
+  box.appendChild(ed);
+}
+function toggleBrush(key, entry){
+  if(brushKey===key){ brushKey=null; brush=null; }
+  else{ brushKey=key; brush=entry; }
+  renderBrushes();
+}
+function renderGrid(){
+  var grid=document.getElementById('grid'); grid.innerHTML='';
+  var first=new Date(viewY,viewM,1).getDay();
+  var days=new Date(viewY,viewM+1,0).getDate();
+  var today=new Date();
+  var isThisMonth = today.getFullYear()===viewY && today.getMonth()===viewM;
+  for(var i=0;i<first;i++){
+    var e=document.createElement('div'); e.className='cell dim'; grid.appendChild(e);
+  }
+  for(var d=1;d<=days;d++){
+    (function(d){
+      var dow=new Date(viewY,viewM,d).getDay();
+      var cell=document.createElement('div');
+      cell.className='cell'+(dow===0?' sun':'')+(dow===6?' sat':'')+((isThisMonth&&today.getDate()===d)?' today':'');
+      var html='<div class="dnum">'+d+'</div>';
+      var key=dateKey(viewY,viewM,d);
+      var day=state.shifts[key]||{};
+      state.members.forEach(function(m){
+        var en=day[m.id];
+        if(!isSet(en)) return;
+        if(en.off) html+='<div class="bar off">'+esc(m.name)+' 休</div>';
+        else html+='<div class="bar" style="background:'+m.color+'">'+esc(m.name)+' '+shortT(en.s)+'-'+shortT(en.e)+'</div>';
+      });
+      cell.innerHTML=html;
+      cell.onclick=function(){ onDayTap(key); };
+      grid.appendChild(cell);
+    })(d);
+  }
+  var total=first+days;
+  var rest=(7-total%7)%7;
+  for(var j=0;j<rest;j++){
+    var e2=document.createElement('div'); e2.className='cell dim'; grid.appendChild(e2);
+  }
+}
+function renderSummary(){
+  var box=document.getElementById('summaryRows'); box.innerHTML='';
+  var days=new Date(viewY,viewM+1,0).getDate();
+  state.members.forEach(function(m){
+    var cnt=0, hrs=0, offs=0;
+    for(var d=1;d<=days;d++){
+      var en=(state.shifts[dateKey(viewY,viewM,d)]||{})[m.id];
+      if(!isSet(en)) continue;
+      if(en.off){ offs++; continue; }
+      cnt++; hrs+=workHours(en);
+    }
+    var row=document.createElement('div'); row.className='srow';
+    row.innerHTML='<span class="dot" style="background:'+m.color+'"></span>'+esc(m.name)+
+      '<span style="color:var(--muted);font-size:12px">出勤'+cnt+'日／休み'+offs+'日</span>'+
+      '<b>'+(Math.round(hrs*10)/10)+'h</b>';
+    box.appendChild(row);
+  });
+}
+function esc(s){ return String(s).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];}); }
+
+/* ===== 日タップ ===== */
+function writeEntry(key, mid, entry){
+  var day=state.shifts[key]||(state.shifts[key]={});
+  if(entry===null){ day[mid]={del:true, t:Date.now()}; }
+  else{ entry=JSON.parse(JSON.stringify(entry)); entry.t=Date.now(); day[mid]=entry; }
+}
+function onDayTap(key){
+  if(brush){
+    var day=state.shifts[key]||{};
+    var cur=day[state.activeMember];
+    if(entryEq(cur,brush)){ writeEntry(key, state.activeMember, null); }
+    else{ writeEntry(key, state.activeMember, brush); }
+    renderGrid(); renderSummary(); save();
+  } else {
+    openDaySheet(key);
+  }
+}
+
+/* ===== 日別編集シート ===== */
+function openDaySheet(key){
+  sheetDate=key;
+  var p=key.split('-');
+  var dt=new Date(+p[0],+p[1]-1,+p[2]);
+  document.getElementById('dayTitle').innerHTML=(+p[1])+'月'+(+p[2])+'日（'+DOW_JA[dt.getDay()]+'）<small>タップで切替え</small>';
+  renderDayRows();
+  showSheet('daySheet');
+}
+function renderDayRows(){
+  var box=document.getElementById('dayRows'); box.innerHTML='';
+  var day=state.shifts[sheetDate]||{};
+  state.members.forEach(function(m){
+    var en=day[m.id];
+    if(!isSet(en)) en=null;
+    var row=document.createElement('div'); row.className='dayrow';
+    var st = !en ? '未定' : (en.off ? '休み' : shortT(en.s)+'〜'+shortT(en.e));
+    var html='<div class="mname"><span class="dot" style="background:'+m.color+'"></span>'+esc(m.name)+'<span class="status">'+st+'</span></div>';
+    html+='<div class="chiprow">';
+    state.presets.forEach(function(pr){
+      var target = pr.off?{off:true}:{s:pr.s,e:pr.e};
+      html+='<button class="chip'+(entryEq(en,target)?' on':'')+'" onclick="setDayEntry(\''+m.id+'\','+(pr.off?'null':'\''+pr.s+'\',\''+pr.e+'\'')+')">'+esc(presetLabel(pr))+'</button>';
+    });
+    html+='<button class="chip del" onclick="clearDayEntry(\''+m.id+'\')">消す</button>';
+    html+='</div>';
+    if(en && !en.off){
+      html+='<div class="steppers">'+
+        '<div class="stepper"><div class="slabel">開始</div><div class="stepctl">'+
+        '<button onclick="stepDay(\''+m.id+'\',\'s\',-30)">−</button><span class="tval">'+en.s+'</span><button onclick="stepDay(\''+m.id+'\',\'s\',30)">＋</button></div></div>'+
+        '<div class="stepper"><div class="slabel">終了</div><div class="stepctl">'+
+        '<button onclick="stepDay(\''+m.id+'\',\'e\',-30)">−</button><span class="tval">'+en.e+'</span><button onclick="stepDay(\''+m.id+'\',\'e\',30)">＋</button></div></div></div>';
+    }
+    row.innerHTML=html;
+    box.appendChild(row);
+  });
+}
+function setDayEntry(mid, s, e){
+  var day=state.shifts[sheetDate]||{};
+  var target = (s===null)?{off:true}:{s:s,e:e};
+  if(entryEq(day[mid],target)){ writeEntry(sheetDate, mid, null); }
+  else writeEntry(sheetDate, mid, target);
+  renderDayRows(); renderGrid(); renderSummary(); save();
+}
+function clearDayEntry(mid){
+  var day=state.shifts[sheetDate]||{};
+  if(isSet(day[mid])) writeEntry(sheetDate, mid, null);
+  renderDayRows(); renderGrid(); renderSummary(); save();
+}
+function stepDay(mid, which, delta){
+  var day=state.shifts[sheetDate];
+  if(!day||!isSet(day[mid])||day[mid].off) return;
+  var en=day[mid];
+  var nv=toMin(en[which])+delta;
+  if(which==='s'){ if(nv<0) nv=0; if(nv>=toMin(en.e)) return; }
+  else{ if(nv>1439) return; if(nv<=toMin(en.s)) return; }
+  en[which]=fmtMin(nv);
+  en.t=Date.now();
+  renderDayRows(); renderGrid(); renderSummary(); save();
+}
+
+/* ===== カスタムブラシ ===== */
+function openCustom(){
+  document.getElementById('cS').textContent=custom.s;
+  document.getElementById('cE').textContent=custom.e;
+  showSheet('customSheet');
+}
+function stepCustom(which, delta){
+  var nv=toMin(custom[which])+delta;
+  if(nv<0) nv=0; if(nv>1410) nv=1410;
+  custom[which]=fmtMin(nv);
+  if(toMin(custom.s)>=toMin(custom.e)){
+    if(which==='s') custom.e=fmtMin(Math.min(1410,toMin(custom.s)+30));
+    else custom.s=fmtMin(Math.max(0,toMin(custom.e)-30));
+  }
+  document.getElementById('cS').textContent=custom.s;
+  document.getElementById('cE').textContent=custom.e;
+}
+function applyCustomBrush(){
+  brushKey='custom'; brush={s:custom.s,e:custom.e};
+  closeAll(); renderBrushes();
+  toast('🕐 '+shortT(custom.s)+'-'+shortT(custom.e)+' で入力モードにしたで');
+}
+
+/* ===== メンバー編集 ===== */
+function openMemberSheet(id){
+  editingMemberId=id;
+  var m=id?getMember(id):null;
+  document.getElementById('memberSheetTitle').textContent = m?'メンバー編集':'メンバー追加';
+  document.getElementById('mName').value = m?m.name:'';
+  pickedColor = m?m.color:COLORS[state.members.length%COLORS.length];
+  document.getElementById('mDelBtn').style.display=(m&&state.members.length>1)?'block':'none';
+  renderPalette();
+  showSheet('memberSheet');
+}
+function renderPalette(){
+  var box=document.getElementById('palette'); box.innerHTML='';
+  COLORS.forEach(function(c){
+    var b=document.createElement('button');
+    b.className='pcol'+(pickedColor===c?' on':'');
+    b.style.background=c;
+    b.onclick=function(){ pickedColor=c; renderPalette(); };
+    box.appendChild(b);
+  });
+}
+function saveMember(){
+  var name=document.getElementById('mName').value.trim();
+  if(!name){ toast('名前を入れてな'); return; }
+  var dup=getMemberByName(name);
+  if(dup && dup.id!==editingMemberId){ toast('その名前はもう使われとるで'); return; }
+  if(editingMemberId){
+    var m=getMember(editingMemberId);
+    if(m.name!==name){ state.mtomb[m.name]=Date.now(); }
+    m.name=name; m.color=pickedColor; m.t=Date.now();
+    delete state.mtomb[name];
+  } else {
+    var nid='m'+Date.now();
+    state.members.push({id:nid,name:name,color:pickedColor,t:Date.now()});
+    delete state.mtomb[name];
+    state.activeMember=nid;
+  }
+  closeAll(); renderAll();
+}
+function deleteMember(){
+  if(state.members.length<=1) return;
+  var m=getMember(editingMemberId);
+  if(!confirm(m.name+'さんを削除する？シフト表からも消えるで')) return;
+  state.mtomb[m.name]=Date.now();
+  state.members=state.members.filter(function(x){return x.id!==editingMemberId;});
+  Object.keys(state.shifts).forEach(function(k){
+    delete state.shifts[k][editingMemberId];
+    if(!Object.keys(state.shifts[k]).length) delete state.shifts[k];
+  });
+  if(state.activeMember===editingMemberId) state.activeMember=state.members[0].id;
+  closeAll(); renderAll();
+}
+
+/* ===== プリセット編集 ===== */
+function openPresets(){
+  brushKey=null; brush=null;
+  renderPresetRows();
+  showSheet('presetSheet');
+}
+function renderPresetRows(){
+  var box=document.getElementById('presetRows'); box.innerHTML='';
+  state.presets.forEach(function(p,i){
+    var row=document.createElement('div'); row.className='dayrow';
+    var html='<div style="display:flex;gap:8px;align-items:center;margin-bottom:9px">'+
+      '<input type="text" value="'+esc(p.name||'')+'" maxlength="6" placeholder="名前（例：現場A）" '+
+      'style="flex:1;min-width:0;min-height:44px;border:1.5px solid var(--line);border-radius:11px;padding:0 12px;font-size:15px;background:#faf7f2" '+
+      'onchange="presetName('+i+',this.value)">'+
+      '<button class="chip'+(p.off?' on':'')+'" onclick="presetToggleOff('+i+')">休み</button>'+
+      '<button class="chip del" onclick="presetDelete('+i+')">🗑</button></div>';
+    if(!p.off){
+      html+='<div class="steppers">'+
+        '<div class="stepper"><div class="slabel">開始</div><div class="stepctl">'+
+        '<button onclick="presetStep('+i+',\'s\',-30)">−</button><span class="tval">'+p.s+'</span><button onclick="presetStep('+i+',\'s\',30)">＋</button></div></div>'+
+        '<div class="stepper"><div class="slabel">終了</div><div class="stepctl">'+
+        '<button onclick="presetStep('+i+',\'e\',-30)">−</button><span class="tval">'+p.e+'</span><button onclick="presetStep('+i+',\'e\',30)">＋</button></div></div></div>';
+    }
+    row.innerHTML=html;
+    box.appendChild(row);
+  });
+}
+function presetName(i,v){ state.presets[i].name=v.trim(); save(); }
+function presetToggleOff(i){
+  var p=state.presets[i];
+  if(p.off){ delete p.off; p.s=p.s||'08:00'; p.e=p.e||'17:00'; }
+  else{ p.off=true; }
+  renderPresetRows(); save();
+}
+function presetStep(i,which,delta){
+  var p=state.presets[i];
+  if(p.off) return;
+  var nv=toMin(p[which])+delta;
+  if(which==='s'){ if(nv<0) nv=0; if(nv>=toMin(p.e)) return; }
+  else{ if(nv>1439) return; if(nv<=toMin(p.s)) return; }
+  p[which]=fmtMin(nv);
+  renderPresetRows(); save();
+}
+function presetDelete(i){
+  if(state.presets.length<=1){ toast('最後の1個は消されへんで'); return; }
+  state.presets.splice(i,1);
+  renderPresetRows(); save();
+}
+function addPreset(){
+  state.presets.push({name:'', s:'08:00', e:'17:00'});
+  renderPresetRows(); save();
+}
+function resetPresets(){
+  if(!confirm('かんたん入力を最初の設定（出勤・午前・午後・休み）に戻す？')) return;
+  state.presets=JSON.parse(JSON.stringify(DEFAULT_PRESETS));
+  renderPresetRows(); save();
+}
+function closePresets(){
+  closeAll(); renderAll();
+  toast('✏️ かんたん入力を更新したで');
+}
+
+/* ===== シート開閉 ===== */
+function showSheet(id){
+  closeAll(true);
+  document.getElementById('overlay').classList.add('show');
+  document.getElementById(id).classList.add('show');
+}
+function closeAll(keepOverlay){
+  ['daySheet','memberSheet','customSheet','importSheet','presetSheet','settingsSheet'].forEach(function(id){
+    document.getElementById(id).classList.remove('show');
+  });
+  if(keepOverlay!==true){
+    document.getElementById('overlay').classList.remove('show');
+    renderBrushes();
+  }
+}
+
+/* ===== 月ナビ ===== */
+function moveMonth(dir){
+  viewM+=dir;
+  if(viewM<0){ viewM=11; viewY--; }
+  if(viewM>11){ viewM=0; viewY++; }
+  renderAll();
+}
+
+/* ===== 出力系 ===== */
+function monthShifts(){
+  var out={};
+  var days=new Date(viewY,viewM+1,0).getDate();
+  for(var d=1;d<=days;d++){
+    var k=dateKey(viewY,viewM,d);
+    if(state.shifts[k]) out[k]=state.shifts[k];
+  }
+  return out;
+}
+function buildPayload(){
+  var days=new Date(viewY,viewM+1,0).getDate();
+  var summary={};
+  state.members.forEach(function(m){
+    var cnt=0,hrs=0,offs=0;
+    for(var d=1;d<=days;d++){
+      var en=(state.shifts[dateKey(viewY,viewM,d)]||{})[m.id];
+      if(!isSet(en)) continue;
+      if(en.off){offs++;continue;}
+      cnt++; hrs+=workHours(en);
+    }
+    summary[m.name]={workDays:cnt, offDays:offs, totalHours:Math.round(hrs*10)/10};
+  });
+  return {
+    meta:{app:APP_ID, version:APP_VER, generatedAt:new Date().toISOString()},
+    month: viewY+'-'+(viewM<9?'0':'')+(viewM+1),
+    members: state.members,
+    shifts: monthShifts(),
+    summary: summary,
+    syncUrl: state.syncUrl||''
+  };
+}
+function copyShareText(){
+  var days=new Date(viewY,viewM+1,0).getDate();
+  var lines=['🌊ナミノオト シフト表 '+viewY+'年'+(viewM+1)+'月',''];
+  for(var d=1;d<=days;d++){
+    var k=dateKey(viewY,viewM,d);
+    var day=state.shifts[k];
+    if(!day) continue;
+    var dow=DOW_JA[new Date(viewY,viewM,d).getDay()];
+    var parts=[];
+    state.members.forEach(function(m){
+      var en=day[m.id];
+      if(!isSet(en)) return;
+      parts.push(m.name+(en.off?'：休':' '+shortT(en.s)+'-'+shortT(en.e)));
+    });
+    if(parts.length) lines.push((viewM+1)+'/'+d+'('+dow+') '+parts.join('／'));
+  }
+  lines.push('');
+  state.members.forEach(function(m){
+    var cnt=0,hrs=0;
+    for(var d=1;d<=days;d++){
+      var en=(state.shifts[dateKey(viewY,viewM,d)]||{})[m.id];
+      if(isSet(en)&&!en.off){cnt++;hrs+=workHours(en);}
+    }
+    lines.push('【'+m.name+'】出勤'+cnt+'日・計'+(Math.round(hrs*10)/10)+'h');
+  });
+  copyText(lines.join('\n'),'📤 シフト表をコピーしたで！LINEとかに貼ってな');
+}
+function copyJson(){
+  copyText(JSON.stringify(buildPayload()),'🔗 共有データをコピーしたで！相手に送って「取り込み」してもらってな');
+}
+
+/* ===== 取り込み ===== */
+function openImport(){
+  document.getElementById('importText').value='';
+  showSheet('importSheet');
+}
+function pickNewer(a,b){ if(!a)return b; if(!b)return a; return ((a.t||0)>=(b.t||0))?a:b; }
+function doImport(){
+  var txt=document.getElementById('importText').value.trim();
+  if(!txt){ toast('データを貼り付けてな'); return; }
+  var data;
+  try{ data=JSON.parse(txt); }catch(e){ toast('データの形がちゃうみたい…コピーし直してみてな'); return; }
+  if(!data||!data.meta||data.meta.app!==APP_ID){ toast('このアプリの共有データやないみたい'); return; }
+  var nameMap={};
+  (data.members||[]).forEach(function(rm){
+    var found=getMemberByName(rm.name);
+    if(found){ nameMap[rm.id]=found.id; }
+    else{
+      var nid='m'+Date.now()+Math.floor(Math.random()*1000);
+      state.members.push({id:nid,name:rm.name,color:rm.color||COLORS[state.members.length%COLORS.length],t:rm.t||Date.now()});
+      delete state.mtomb[rm.name];
+      nameMap[rm.id]=nid;
+    }
+  });
+  var count=0;
+  Object.keys(data.shifts||{}).forEach(function(k){
+    var day=state.shifts[k]||(state.shifts[k]={});
+    Object.keys(data.shifts[k]).forEach(function(rid){
+      var mid=nameMap[rid];
+      if(!mid) return;
+      day[mid]=pickNewer(day[mid], data.shifts[k][rid]);
+      count++;
+    });
+  });
+  if(data.syncUrl && !state.syncUrl){ state.syncUrl=data.syncUrl; }
+  if(data.month){
+    var mp=data.month.split('-');
+    viewY=+mp[0]; viewM=+mp[1]-1;
+  }
+  closeAll(); renderAll();
+  toast('📥 '+count+'件のシフトを取り込んだで！');
+  if(state.syncUrl) syncNow(true);
+}
+
+/* ===== 印刷 ===== */
+function doPrint(){
+  var days=new Date(viewY,viewM+1,0).getDate();
+  var html='<h1>🌊 ナミノオト 出勤管理表　'+viewY+'年'+(viewM+1)+'月</h1>';
+  html+='<table><tr><th style="width:22mm">日付</th>';
+  state.members.forEach(function(m){ html+='<th>'+esc(m.name)+'</th>'; });
+  html+='</tr>';
+  for(var d=1;d<=days;d++){
+    var dow=new Date(viewY,viewM,d).getDay();
+    var cls=dow===0?'psun':(dow===6?'psat':'');
+    html+='<tr><td class="'+cls+'">'+(viewM+1)+'/'+d+'（'+DOW_JA[dow]+'）</td>';
+    var day=state.shifts[dateKey(viewY,viewM,d)]||{};
+    state.members.forEach(function(m){
+      var en=day[m.id];
+      html+='<td>'+(!isSet(en)?'':(en.off?'休':shortT(en.s)+'〜'+shortT(en.e)))+'</td>';
+    });
+    html+='</tr>';
+  }
+  html+='<tr><th>合計</th>';
+  state.members.forEach(function(m){
+    var cnt=0,hrs=0;
+    for(var d2=1;d2<=days;d2++){
+      var en=(state.shifts[dateKey(viewY,viewM,d2)]||{})[m.id];
+      if(isSet(en)&&!en.off){cnt++;hrs+=workHours(en);}
+    }
+    html+='<th>'+cnt+'日／'+(Math.round(hrs*10)/10)+'h</th>';
+  });
+  html+='</tr></table>';
+  html+='<div class="pfoot">※勤務6時間超は休憩1時間控除で計算　　株式会社ナミノオト</div>';
+  document.getElementById('printArea').innerHTML=html;
+  window.print();
+}
+
+/* ===== PWA ===== */
+function setupPWA(){
+  try{
+    var cv=document.createElement('canvas'); cv.width=180; cv.height=180;
+    var ctx=cv.getContext('2d');
+    ctx.fillStyle='#c8553d'; ctx.fillRect(0,0,180,180);
+    ctx.font='100px sans-serif'; ctx.textAlign='center'; ctx.textBaseline='middle';
+    ctx.fillText('🌊',90,95);
+    var icon=cv.toDataURL('image/png');
+    var l1=document.createElement('link'); l1.rel='apple-touch-icon'; l1.href=icon;
+    document.head.appendChild(l1);
+    var manifest={
+      name:'ナミノオト 出勤・シフト管理', short_name:'ナミノオトシフト',
+      start_url:'.', display:'standalone',
+      background_color:'#f5f1ea', theme_color:'#c8553d',
+      icons:[{src:icon,sizes:'180x180',type:'image/png'}]
+    };
+    var blob=new Blob([JSON.stringify(manifest)],{type:'application/json'});
+    var l2=document.createElement('link'); l2.rel='manifest'; l2.href=URL.createObjectURL(blob);
+    document.head.appendChild(l2);
+  }catch(e){}
+}
+
+/* ===== 起動 ===== */
+(function init(){
+  load();
+  var now=new Date();
+  viewY=now.getFullYear(); viewM=now.getMonth();
+  if(!getMember(state.activeMember)) state.activeMember=state.members[0].id;
+  setupPWA();
+  _noSync=true; renderAll(); _noSync=false;
+  if(state.syncUrl){ syncNow(true); }
+  try{
+    document.addEventListener('visibilitychange', function(){
+      if(!document.hidden && state.syncUrl) syncNow(true);
+    });
+  }catch(e){}
+})();
+</script>
+</body>
+</html>
