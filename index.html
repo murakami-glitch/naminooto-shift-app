@@ -1107,19 +1107,22 @@ function doPrint(){
 /* ===== PWA ===== */
 function setupPWA(){
   try{
-    var cv=document.createElement('canvas'); cv.width=180; cv.height=180;
-    var ctx=cv.getContext('2d');
-    ctx.fillStyle='#c8553d'; ctx.fillRect(0,0,180,180);
-    ctx.font='100px sans-serif'; ctx.textAlign='center'; ctx.textBaseline='middle';
-    ctx.fillText('🌊',90,95);
-    var icon=cv.toDataURL('image/png');
-    var l1=document.createElement('link'); l1.rel='apple-touch-icon'; l1.href=icon;
+    // 会社ロゴ（ナミマーク）— 工程表アプリと共通のアイコンセットを使用
+    var ICON_BASE='https://murakami-glitch.github.io/naminooto-schedule-app/';
+    var l1=document.createElement('link'); l1.rel='apple-touch-icon'; l1.href=ICON_BASE+'apple-touch-icon.png';
     document.head.appendChild(l1);
+    var l3=document.createElement('link'); l3.rel='icon'; l3.type='image/png'; l3.href=ICON_BASE+'favicon.png';
+    document.head.appendChild(l3);
     var manifest={
       name:'ナミノオト 出勤・シフト管理', short_name:'ナミノオトシフト',
-      start_url:'.', display:'standalone',
+      start_url:'https://murakami-glitch.github.io/naminooto-shift-app/',
+      display:'standalone',
       background_color:'#f5f1ea', theme_color:'#c8553d',
-      icons:[{src:icon,sizes:'180x180',type:'image/png'}]
+      icons:[
+        {src:ICON_BASE+'icon-192.png',sizes:'192x192',type:'image/png'},
+        {src:ICON_BASE+'icon-512.png',sizes:'512x512',type:'image/png'},
+        {src:ICON_BASE+'icon-maskable-512.png',sizes:'512x512',type:'image/png',purpose:'maskable'}
+      ]
     };
     var blob=new Blob([JSON.stringify(manifest)],{type:'application/json'});
     var l2=document.createElement('link'); l2.rel='manifest'; l2.href=URL.createObjectURL(blob);
