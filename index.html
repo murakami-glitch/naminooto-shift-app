@@ -403,7 +403,7 @@ textarea.paste{
 'use strict';
 /* ===== 設定 ===== */
 var APP_ID = 'naminooto-shift';
-var APP_VER = '2.0';
+var APP_VER = '2.1';
 var STORE_KEY = 'naminooto_shift_v1';
 var COLORS = ['#c8553d','#3d7ac8','#4a9e6b','#d4913a','#8a63b8','#c84a7c'];
 var DOW_JA = ['日','月','火','水','木','金','土'];
@@ -539,38 +539,54 @@ function buildSyncPayload(){
 }
 function applyServerData(data){
   if(!data || !data.members) return;
-  // メンバー再構築（既存idは名前で引き継ぐ）
-  var newMembers=[], newTomb={};
+  // ===== メンバー統合（丸ごと置換はせず、新しい方だけ採用）=====
+  // ※同期中にこっちで編集した内容が消えるのを防ぐため
   Object.keys(data.members).forEach(function(name){
     var sm=data.members[name];
-    if(sm.del){ newTomb[name]=sm.t||0; return; }
+    var st=sm.t||0;
     var loc=getMemberByName(name);
-    newMembers.push({
-      id: loc?loc.id:('m'+Date.now()+Math.floor(Math.random()*10000)),
-      name:name, color:sm.color||COLORS[newMembers.length%COLORS.length], t:sm.t||0
-    });
+    var localT = loc ? (loc.t||0) : (state.mtomb[name]||0);
+    if(st <= localT) return;   // こっちの方が新しければ触らない
+    if(sm.del){
+      if(loc){ state.members=state.members.filter(function(x){return x.id!==loc.id;}); }
+      state.mtomb[name]=st;
+    } else {
+      if(loc){ loc.color=sm.color||loc.color; loc.t=st; }
+      else{
+        state.members.push({
+          id:'m'+Date.now()+Math.floor(Math.random()*10000),
+          name:name, color:sm.color||COLORS[state.members.length%COLORS.length], t:st
+        });
+        delete state.mtomb[name];
+      }
+    }
   });
-  if(newMembers.length){ state.members=newMembers; state.mtomb=newTomb; }
+  if(!state.members.length){
+    state.members.push({id:'m1', name:'村上', color:COLORS[0], t:0});
+  }
   var idByName={};
   state.members.forEach(function(m){ idByName[m.name]=m.id; });
-  // シフト再構築
-  var shifts={};
+  // ===== シフト統合（エントリ単位でタイムスタンプの新しい方を採用）=====
   Object.keys(data.months||{}).forEach(function(mo){
     var days=data.months[mo];
     Object.keys(days).forEach(function(dk){
       Object.keys(days[dk]).forEach(function(name){
         var mid=idByName[name];
         if(!mid) return;
-        if(!shifts[dk]) shifts[dk]={};
-        shifts[dk][mid]=days[dk][name];
+        var day=state.shifts[dk]||(state.shifts[dk]={});
+        day[mid]=pickNewer(day[mid], days[dk][name]);
       });
     });
   });
-  state.shifts=shifts;
   if(!getMember(state.activeMember)) state.activeMember=state.members[0].id;
 }
 function syncNow(auto){
-  if(_syncing) return;
+  if(_syncing){
+    // 同期中に呼ばれたら、捨てずに少し後でもう一回（消した直後の変更を確実に送るため）
+    clearTimeout(_syncTimer);
+    _syncTimer=setTimeout(function(){ syncNow(true); }, 2000);
+    return;
+  }
   if(!state.syncUrl){
     setSyncStatus('⚙️ 同期は未設定（⚙️ボタンから設定できるで）');
     if(auto!==true) openSettings();
