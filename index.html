@@ -120,6 +120,11 @@ header{
   line-height:1.25;
 }
 .bar.off{background:#cfc6b8 !important;color:#6d6355}
+.cell .shime{
+  position:absolute;right:2px;top:3px;
+  font-size:8.5px;font-weight:700;color:var(--primary);
+  background:#fdf3f0;border:1px solid var(--primary);border-radius:4px;padding:0 3px;
+}
 
 /* 集計 */
 .summary{
@@ -277,7 +282,7 @@ textarea.paste{
   </div>
 
   <div class="summary">
-    <h3>📊 今月の集計</h3>
+    <h3 id="sumTitle">📊 今月の集計</h3>
     <div id="summaryRows"></div>
     <div class="snote">※勤務6時間超は休憩1時間を自動で引いて計算しとるで</div>
   </div>
@@ -369,7 +374,22 @@ textarea.paste{
 <div class="sheet" id="settingsSheet">
   <div class="inner-rel">
     <button class="closebtn" onclick="closeAll()">✕</button>
-    <h2>同期の設定<small>みんなで自動共有するための設定や</small></h2>
+    <h2>設定<small>締め日と同期の設定や</small></h2>
+    <div class="field">
+      <label>締め日（出勤計算の区切り）</label>
+      <div class="chiprow" id="closeChips"></div>
+      <div class="steppers">
+        <div class="stepper">
+          <div class="slabel">締め日</div>
+          <div class="stepctl">
+            <button onclick="stepClosing(-1)">−</button>
+            <span class="tval" id="closeVal"></span>
+            <button onclick="stepClosing(1)">＋</button>
+          </div>
+        </div>
+      </div>
+      <div class="snote" id="closeNote"></div>
+    </div>
     <div class="field">
       <label>同期URL（Apps ScriptのウェブアプリURL）</label>
       <input type="text" id="syncUrlInput" placeholder="https://script.google.com/macros/s/…/exec">
@@ -403,7 +423,7 @@ textarea.paste{
 'use strict';
 /* ===== 設定 ===== */
 var APP_ID = 'naminooto-shift';
-var APP_VER = '2.1';
+var APP_VER = '2.2';
 var STORE_KEY = 'naminooto_shift_v1';
 var COLORS = ['#c8553d','#3d7ac8','#4a9e6b','#d4913a','#8a63b8','#c84a7c'];
 var DOW_JA = ['日','月','火','水','木','金','土'];
@@ -422,9 +442,11 @@ var state = {
   activeMember: 'm1',
   presets: JSON.parse(JSON.stringify(DEFAULT_PRESETS)),
   syncUrl: '',
-  lastSync: 0
+  lastSync: 0,
+  closingDay: 0        // 0=月末締め、1〜28=その日締め
 };
 var viewY, viewM;
+var pendingClosing = 0;
 var brush = null;
 var brushKey = null;
 var custom = {s:'09:00', e:'18:00'};
@@ -506,6 +528,36 @@ function load(){
   if(!state.mtomb) state.mtomb = {};
   if(!state.syncUrl) state.syncUrl = '';
   if(!state.lastSync) state.lastSync = 0;
+  if(typeof state.closingDay !== 'number') state.closingDay = 0;
+}
+
+/* ===== 締め期間 ===== */
+// cd=0 は月末締め（1日〜末日）、cd=15 なら前月16日〜当月15日
+function periodOfWith(cd, y, m){
+  if(!cd) return {s:new Date(y,m,1), e:new Date(y,m+1,0)};
+  return {s:new Date(y,m-1,cd+1), e:new Date(y,m,cd)};
+}
+function periodOf(y,m){ return periodOfWith(state.closingDay||0, y, m); }
+function periodLabel(p){
+  return (p.s.getMonth()+1)+'/'+p.s.getDate()+'〜'+(p.e.getMonth()+1)+'/'+p.e.getDate();
+}
+function eachDayOf(p, fn){
+  var d=new Date(p.s.getFullYear(), p.s.getMonth(), p.s.getDate());
+  var endT=new Date(p.e.getFullYear(), p.e.getMonth(), p.e.getDate()).getTime();
+  while(d.getTime()<=endT){
+    fn(dateKey(d.getFullYear(), d.getMonth(), d.getDate()), new Date(d.getTime()));
+    d.setDate(d.getDate()+1);
+  }
+}
+function tallyOf(mid, p){
+  var cnt=0, hrs=0, offs=0;
+  eachDayOf(p, function(k){
+    var en=(state.shifts[k]||{})[mid];
+    if(!isSet(en)) return;
+    if(en.off){ offs++; return; }
+    cnt++; hrs+=workHours(en);
+  });
+  return {days:cnt, offs:offs, hours:Math.round(hrs*10)/10};
 }
 
 /* ===== 同期 ===== */
@@ -616,17 +668,47 @@ function syncNow(auto){
 function openSettings(){
   document.getElementById('syncUrlInput').value=state.syncUrl||'';
   document.getElementById('syncOffBtn').style.display=state.syncUrl?'block':'none';
+  pendingClosing=state.closingDay||0;
+  renderClosing();
   showSheet('settingsSheet');
+}
+var CLOSE_QUICK=[{v:0,l:'月末'},{v:15,l:'15日'},{v:20,l:'20日'},{v:25,l:'25日'}];
+function renderClosing(){
+  document.getElementById('closeVal').textContent = pendingClosing? pendingClosing+'日' : '月末';
+  var box=document.getElementById('closeChips'); box.innerHTML='';
+  CLOSE_QUICK.forEach(function(o){
+    var b=document.createElement('button');
+    b.className='chip'+(pendingClosing===o.v?' on':'');
+    b.textContent=o.l;
+    b.onclick=function(){ pendingClosing=o.v; renderClosing(); };
+    box.appendChild(b);
+  });
+  var p=periodOfWith(pendingClosing, viewY, viewM);
+  document.getElementById('closeNote').textContent =
+    '「'+(pendingClosing? pendingClosing+'日締め' : '月末締め')+'」にすると、'+
+    (viewM+1)+'月分の集計は '+periodLabel(p)+' になるで。カレンダーの見た目は今までどおり月ごとや。';
+}
+function stepClosing(delta){
+  var v=pendingClosing+delta;
+  if(v<0) v=28;
+  if(v>28) v=0;
+  pendingClosing=v;
+  renderClosing();
 }
 function saveSettings(){
   var url=document.getElementById('syncUrlInput').value.trim();
   if(url && url.indexOf('https://script.google.com/')!==0){
     toast('URLは https://script.google.com/… で始まるやつを入れてな'); return;
   }
+  var closeChanged = (state.closingDay||0)!==pendingClosing;
   state.syncUrl=url;
+  state.closingDay=pendingClosing;
   _noSync=true; save(); _noSync=false;
-  closeAll();
-  if(url){ toast('⚙️ 設定保存したで！同期するな'); syncNow(true); }
+  closeAll(); renderAll();
+  if(closeChanged){
+    toast('🗓️ '+(pendingClosing? pendingClosing+'日締め' : '月末締め')+'に変えたで');
+  } else if(url){ toast('⚙️ 設定保存したで！同期するな'); }
+  if(url) syncNow(true);
   else setSyncStatus('⚙️ 同期は未設定（⚙️ボタンから設定できるで）');
 }
 function clearSyncUrl(){
@@ -702,6 +784,7 @@ function renderGrid(){
       var cell=document.createElement('div');
       cell.className='cell'+(dow===0?' sun':'')+(dow===6?' sat':'')+((isThisMonth&&today.getDate()===d)?' today':'');
       var html='<div class="dnum">'+d+'</div>';
+      if(state.closingDay && d===state.closingDay) html+='<span class="shime">〆</span>';
       var key=dateKey(viewY,viewM,d);
       var day=state.shifts[key]||{};
       state.members.forEach(function(m){
@@ -723,19 +806,16 @@ function renderGrid(){
 }
 function renderSummary(){
   var box=document.getElementById('summaryRows'); box.innerHTML='';
-  var days=new Date(viewY,viewM+1,0).getDate();
+  var p=periodOf(viewY,viewM);
+  document.getElementById('sumTitle').textContent = state.closingDay
+    ? '📊 '+(viewM+1)+'月分の集計（'+periodLabel(p)+'）'
+    : '📊 今月の集計';
   state.members.forEach(function(m){
-    var cnt=0, hrs=0, offs=0;
-    for(var d=1;d<=days;d++){
-      var en=(state.shifts[dateKey(viewY,viewM,d)]||{})[m.id];
-      if(!isSet(en)) continue;
-      if(en.off){ offs++; continue; }
-      cnt++; hrs+=workHours(en);
-    }
+    var t=tallyOf(m.id,p);
     var row=document.createElement('div'); row.className='srow';
     row.innerHTML='<span class="dot" style="background:'+m.color+'"></span>'+esc(m.name)+
-      '<span style="color:var(--muted);font-size:12px">出勤'+cnt+'日／休み'+offs+'日</span>'+
-      '<b>'+(Math.round(hrs*10)/10)+'h</b>';
+      '<span style="color:var(--muted);font-size:12px">出勤'+t.days+'日／休み'+t.offs+'日</span>'+
+      '<b>'+t.hours+'h</b>';
     box.appendChild(row);
   });
 }
@@ -992,21 +1072,17 @@ function monthShifts(){
   return out;
 }
 function buildPayload(){
-  var days=new Date(viewY,viewM+1,0).getDate();
+  var p=periodOf(viewY,viewM);
   var summary={};
   state.members.forEach(function(m){
-    var cnt=0,hrs=0,offs=0;
-    for(var d=1;d<=days;d++){
-      var en=(state.shifts[dateKey(viewY,viewM,d)]||{})[m.id];
-      if(!isSet(en)) continue;
-      if(en.off){offs++;continue;}
-      cnt++; hrs+=workHours(en);
-    }
-    summary[m.name]={workDays:cnt, offDays:offs, totalHours:Math.round(hrs*10)/10};
+    var t=tallyOf(m.id,p);
+    summary[m.name]={workDays:t.days, offDays:t.offs, totalHours:t.hours};
   });
   return {
     meta:{app:APP_ID, version:APP_VER, generatedAt:new Date().toISOString()},
     month: viewY+'-'+(viewM<9?'0':'')+(viewM+1),
+    closingDay: state.closingDay||0,
+    summaryPeriod: periodLabel(p),
     members: state.members,
     shifts: monthShifts(),
     summary: summary,
@@ -1014,29 +1090,24 @@ function buildPayload(){
   };
 }
 function copyShareText(){
-  var days=new Date(viewY,viewM+1,0).getDate();
-  var lines=['🌊ナミノオト シフト表 '+viewY+'年'+(viewM+1)+'月',''];
-  for(var d=1;d<=days;d++){
-    var k=dateKey(viewY,viewM,d);
+  var p=periodOf(viewY,viewM);
+  var lines=['🌊ナミノオト シフト表 '+viewY+'年'+(viewM+1)+'月'+
+    (state.closingDay?'分（'+periodLabel(p)+'）':''), ''];
+  eachDayOf(p, function(k, dt){
     var day=state.shifts[k];
-    if(!day) continue;
-    var dow=DOW_JA[new Date(viewY,viewM,d).getDay()];
+    if(!day) return;
     var parts=[];
     state.members.forEach(function(m){
       var en=day[m.id];
       if(!isSet(en)) return;
       parts.push(m.name+(en.off?'：休':' '+shortT(en.s)+'-'+shortT(en.e)));
     });
-    if(parts.length) lines.push((viewM+1)+'/'+d+'('+dow+') '+parts.join('／'));
-  }
+    if(parts.length) lines.push((dt.getMonth()+1)+'/'+dt.getDate()+'('+DOW_JA[dt.getDay()]+') '+parts.join('／'));
+  });
   lines.push('');
   state.members.forEach(function(m){
-    var cnt=0,hrs=0;
-    for(var d=1;d<=days;d++){
-      var en=(state.shifts[dateKey(viewY,viewM,d)]||{})[m.id];
-      if(isSet(en)&&!en.off){cnt++;hrs+=workHours(en);}
-    }
-    lines.push('【'+m.name+'】出勤'+cnt+'日・計'+(Math.round(hrs*10)/10)+'h');
+    var t=tallyOf(m.id,p);
+    lines.push('【'+m.name+'】出勤'+t.days+'日・計'+t.hours+'h');
   });
   copyText(lines.join('\n'),'📤 シフト表をコピーしたで！LINEとかに貼ってな');
 }
@@ -1089,30 +1160,27 @@ function doImport(){
 
 /* ===== 印刷 ===== */
 function doPrint(){
-  var days=new Date(viewY,viewM+1,0).getDate();
-  var html='<h1>🌊 ナミノオト 出勤管理表　'+viewY+'年'+(viewM+1)+'月</h1>';
+  var p=periodOf(viewY,viewM);
+  var html='<h1>🌊 ナミノオト 出勤管理表　'+viewY+'年'+(viewM+1)+'月分'+
+    (state.closingDay?'（'+periodLabel(p)+'　'+state.closingDay+'日締め）':'')+'</h1>';
   html+='<table><tr><th style="width:22mm">日付</th>';
   state.members.forEach(function(m){ html+='<th>'+esc(m.name)+'</th>'; });
   html+='</tr>';
-  for(var d=1;d<=days;d++){
-    var dow=new Date(viewY,viewM,d).getDay();
+  eachDayOf(p, function(k, dt){
+    var dow=dt.getDay();
     var cls=dow===0?'psun':(dow===6?'psat':'');
-    html+='<tr><td class="'+cls+'">'+(viewM+1)+'/'+d+'（'+DOW_JA[dow]+'）</td>';
-    var day=state.shifts[dateKey(viewY,viewM,d)]||{};
+    html+='<tr><td class="'+cls+'">'+(dt.getMonth()+1)+'/'+dt.getDate()+'（'+DOW_JA[dow]+'）</td>';
+    var day=state.shifts[k]||{};
     state.members.forEach(function(m){
       var en=day[m.id];
       html+='<td>'+(!isSet(en)?'':(en.off?'休':shortT(en.s)+'〜'+shortT(en.e)))+'</td>';
     });
     html+='</tr>';
-  }
+  });
   html+='<tr><th>合計</th>';
   state.members.forEach(function(m){
-    var cnt=0,hrs=0;
-    for(var d2=1;d2<=days;d2++){
-      var en=(state.shifts[dateKey(viewY,viewM,d2)]||{})[m.id];
-      if(isSet(en)&&!en.off){cnt++;hrs+=workHours(en);}
-    }
-    html+='<th>'+cnt+'日／'+(Math.round(hrs*10)/10)+'h</th>';
+    var t=tallyOf(m.id,p);
+    html+='<th>'+t.days+'日／'+t.hours+'h</th>';
   });
   html+='</tr></table>';
   html+='<div class="pfoot">※勤務6時間超は休憩1時間控除で計算　　株式会社ナミノオト</div>';
