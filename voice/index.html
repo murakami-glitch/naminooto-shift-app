@@ -7,8 +7,9 @@
 <meta name="theme-color" content="#f5f1ea" id="themeColor">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="NAMI VOICE">
-<link rel="apple-touch-icon" id="appleIcon">
-<link rel="icon" id="favIcon">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon.svg">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
 <style>
 /* ═══════════════════════════════════════════════
    NAMI VOICE ／ 株式会社ナミノオト
@@ -936,49 +937,12 @@ document.getElementById('resetScript').onclick=()=>{
 })();
 window.addEventListener('pagehide',()=>{try{stop()}catch(e){}});
 
-/* ═══ PWA ═══ */
-(function(){
-  const svg=`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
-  <rect width="512" height="512" rx="112" fill="#f5f1ea"/>
-  <circle cx="256" cy="188" r="54" fill="#e8a86b" opacity=".5"/>
-  <rect x="232" y="150" width="48" height="104" rx="24" fill="#c8553d"/>
-  <path d="M196 246c0 33 27 60 60 60s60-27 60-60" fill="none" stroke="#c8553d" stroke-width="18" stroke-linecap="round"/>
-  <path d="M52 372c50-32 100-32 150 0s100 32 150 0 100-32 108 0" fill="none" stroke="#c8553d" stroke-width="22" stroke-linecap="round"/>
-  <path d="M52 436c50-32 100-32 150 0s100 32 150 0 100-32 108 0" fill="none" stroke="#c8553d" stroke-width="14" stroke-linecap="round" opacity=".45"/>
-  </svg>`;
-  const icon='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(svg);
-  document.getElementById('appleIcon').href=icon;
-  document.getElementById('favIcon').href=icon;
-  const manifest={
-    name:'NAMI VOICE',short_name:'NAMI VOICE',description:'ナミノオト 自分の声アファメーション',
-    start_url:'.',scope:'.',display:'standalone',orientation:'portrait',
-    background_color:'#f5f1ea',theme_color:'#f5f1ea',lang:'ja',
-    icons:[
-      {src:icon,sizes:'192x192',type:'image/svg+xml',purpose:'any'},
-      {src:icon,sizes:'512x512',type:'image/svg+xml',purpose:'any'},
-      {src:icon,sizes:'512x512',type:'image/svg+xml',purpose:'maskable'}
-    ]
-  };
-  try{
-    const link=document.createElement('link'); link.rel='manifest';
-    link.href='data:application/manifest+json;charset=utf-8,'+encodeURIComponent(JSON.stringify(manifest));
-    document.head.appendChild(link);
-  }catch(e){}
-  if('serviceWorker' in navigator && location.protocol.indexOf('http')===0){
-    const src=`self.addEventListener('install',e=>self.skipWaiting());
-self.addEventListener('activate',e=>e.waitUntil(self.clients.claim()));
-self.addEventListener('fetch',e=>{
-  if(e.request.method!=='GET')return;
-  e.respondWith(caches.open('namivoice-v1').then(c=>
-    fetch(e.request).then(r=>{c.put(e.request,r.clone());return r}).catch(()=>c.match(e.request).then(m=>m||caches.match('./')))
-  ));
-});`;
-    try{
-      const url=URL.createObjectURL(new Blob([src],{type:'text/javascript'}));
-      navigator.serviceWorker.register(url).catch(()=>{});
-    }catch(e){}
-  }
-})();
+/* ═══ PWA（manifest.json / sw.js は同じフォルダの実ファイル） ═══ */
+if('serviceWorker' in navigator && location.protocol.indexOf('http')===0){
+  window.addEventListener('load',()=>{
+    navigator.serviceWorker.register('./sw.js').catch(()=>{});
+  });
+}
 </script>
 </body>
 </html>
